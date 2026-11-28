@@ -1,3 +1,20 @@
+# v1.2.13 — Stable Retina shake and Apple Silicon Steam discovery
+
+## English
+
+- The ARM64 Steamworks bridge now reports successful Steam initialization
+  correctly. ModTheSpire can read the Steam Workshop subscription list again.
+- Screen shake shifts the rendered scene while keeping the Retina viewport and
+  projection scale fixed. This removes the brief stretching on impacts.
+- The installer supports direct upgrades from v1.2.12.
+
+## 中文
+
+- 修正 ARM64 Steamworks 桥接对初始化结果的判断，恢复 ModTheSpire 自动读取
+  Steam 创意工坊订阅列表。
+- 战斗震动改为平移画面，Retina 视口和画面比例保持固定，受击时画面不会短暂拉伸。
+- 支持从 v1.2.12 直接升级。
+
 # v1.2.12 — Retina animations and audio recovery
 
 ## English

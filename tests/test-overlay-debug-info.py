@@ -7,9 +7,8 @@ CardCrawlGame.loadPostCombat. A class recompiled without -g (no
 LocalVariableTable, shifted line numbers) makes that patch fail with
 "[source error] no such field: i" on arm64.
 
-The overlay therefore ships the unmodified Steam bytecode for CardCrawlGame
-plus a single resize hook. This test parses the shipped class file and asserts
-that property without needing javap or the game installed.
+The overlay patches the Steam bytecode in place. This test checks the expected
+resize hook and local variables without needing javap or the game installed.
 """
 
 import os

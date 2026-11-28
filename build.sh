@@ -21,6 +21,7 @@ trap 'rm -rf "$WORK"' EXIT INT TERM HUP
 [ -d payload/jar ] || { echo 'payload/jar is missing' >&2; exit 1; }
 
 "$ROOT/scripts/build-native-window.sh"
+python3 "$ROOT/scripts/prepare-steamworks-arm64.py" payload/jar/libsteamworks4j.dylib
 "$ROOT/tests/test-mts-finder.sh"
 "$ROOT/tests/test-native-launcher.sh"
 "$ROOT/tests/test-install-idempotency.sh"

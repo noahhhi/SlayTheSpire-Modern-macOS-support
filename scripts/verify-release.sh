@@ -2,7 +2,8 @@
 # Static safety and architecture gates for an unpacked release directory.
 set -euo pipefail
 
-ROOT="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${1:-$(cd "$SCRIPTS/.." && pwd)}"
 cd "$ROOT"
 
 required=(
@@ -105,6 +106,7 @@ case " $LWJGL_ARCHS " in *' x86_64 '*) ;; *) echo 'patched liblwjgl must include
   || { echo 'arm64 Steam API lacks the ABI required by the migrated Steamworks bridge' >&2; exit 1; }
 otool -L payload/jar/libsteamworks4j.dylib | grep -q '@loader_path/libsteam_api_arm64.dylib' \
   || { echo 'arm64 Steamworks bridge is not bound to its architecture-specific API' >&2; exit 1; }
+python3 "$SCRIPTS/prepare-steamworks-arm64.py" --check payload/jar/libsteamworks4j.dylib
 for arch in arm64 x86_64; do
   SYMBOLS="$(/usr/bin/nm -arch "$arch" -gU payload/jar/liblwjgl.dylib)"
   for symbol in \
