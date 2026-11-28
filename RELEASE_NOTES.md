@@ -1,3 +1,27 @@
+# v1.2.14 — macOS cursor follows game focus
+
+## English
+
+- The game uses its own pointer inside the active game view, including after
+  switching focus or entering native fullscreen. The system cursor returns
+  outside that view.
+- Screen shake keeps the game pointer aligned with the mouse.
+- **E** confirms a ready card selection, skips an optional card reward, or uses
+  Continue after combat. In English, Simplified Chinese, and Traditional
+  Chinese events it activates a sole, plain Leave or Continue option. On the
+  map, point at an available destination and press **E** to enter it.
+- The installer supports direct upgrades from v1.2.13.
+
+## 中文
+
+- 游戏绘图区内只显示游戏指针。切回游戏或进入原生全屏时，系统箭头继续隐藏，
+  移出绘图区后恢复系统鼠标。
+- 屏幕震动时，游戏指针保持和鼠标位置一致。
+- **E** 可确认已选好的牌、跳过可跳过的选牌奖励，或在奖励界面继续。事件中，
+  唯一选项为无附加条件的「离开」或「继续」时，按 **E** 即可触发。打开地图
+  后，将鼠标指向可到达的房间，按 **E** 进入。
+- 支持从 v1.2.13 直接升级。
+
 # v1.2.13 — Stable Retina shake and Apple Silicon Steam discovery
 
 ## English

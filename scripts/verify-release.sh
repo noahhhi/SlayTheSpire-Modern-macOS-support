@@ -47,11 +47,26 @@ if LC_ALL=C grep -a -Eq 'SteamAPI|SteamUGC|loadLibrary' "$MTS_CLASS"; then
 fi
 
 OVERLAY_CLASS_COUNT="$(find payload/jar -type f -name '*.class' | wc -l | tr -d ' ')"
+advance_key_classes=(
+  com/megacrit/cardcrawl/desktop/StsAdvanceKey
+  com/megacrit/cardcrawl/events/GenericEventDialog
+  com/megacrit/cardcrawl/events/RoomEventDialog
+  com/megacrit/cardcrawl/map/DungeonMap
+  com/megacrit/cardcrawl/map/MapRoomNode
+  com/megacrit/cardcrawl/ui/buttons/CardSelectConfirmButton
+  com/megacrit/cardcrawl/ui/buttons/ConfirmButton
+  com/megacrit/cardcrawl/ui/buttons/GridSelectConfirmButton
+  com/megacrit/cardcrawl/ui/buttons/ProceedButton
+  com/megacrit/cardcrawl/ui/buttons/SkipCardButton
+)
+for class in "${advance_key_classes[@]}"; do
+  [ -f "payload/jar/$class.class" ] || { echo "missing E key overlay: $class" >&2; exit 1; }
+done
 # 42 upstream classes minus the helpers listed in overlay-drop.txt that are
 # instruction-identical to the Steam originals (shipping them would only drop
 # LocalVariableTable data that ModTheSpire patches rely on), plus the two new
-# StsWindow/StsViewport classes.
-EXPECTED_OVERLAY=$((42 - $(grep -vcE '^\s*(#|$)' overlay-drop.txt) + 2))
+# StsWindow/StsViewport classes and the E key overlays.
+EXPECTED_OVERLAY=$((42 - $(grep -vcE '^\s*(#|$)' overlay-drop.txt) + 2 + ${#advance_key_classes[@]}))
 [ "$OVERLAY_CLASS_COUNT" -eq "$EXPECTED_OVERLAY" ] \
   || { echo "unexpected Java overlay size: $OVERLAY_CLASS_COUNT classes (expected $EXPECTED_OVERLAY)" >&2; exit 1; }
 

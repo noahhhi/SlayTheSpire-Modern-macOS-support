@@ -4,6 +4,7 @@
 //   * keep the standard macOS window buttons working (green = native fullscreen)
 //   * restore the last window frame / fullscreen state across launches
 //   * expose the real Cocoa drawable size to the HiDPI-aware LWJGL overlay
+//   * keep the system cursor out of the game drawable
 //   * pause the OpenAL device while the app is in the background
 #import <Cocoa/Cocoa.h>
 #import <jni.h>
@@ -108,6 +109,87 @@ static void stsDiagnostics(NSWindow *window, const char *stage) {
             screen ? [screen frame].size.height : 0, safeTop);
 }
 
+#pragma mark - Game cursor
+
+@interface StsGameCursor : NSObject
+@property(nonatomic, weak, readonly) NSView *view;
+- (instancetype)initWithView:(NSView *)view;
+- (void)refresh;
+- (void)restore;
+- (void)detach;
+@end
+
+@implementation StsGameCursor {
+    NSTrackingArea *_trackingArea;
+    NSCursor *_transparentCursor;
+}
+
+- (instancetype)initWithView:(NSView *)view {
+    self = [super init];
+    if (!self) return nil;
+    _view = view;
+
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc]
+        initWithBitmapDataPlanes:NULL pixelsWide:16 pixelsHigh:16 bitsPerSample:8
+        samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace
+        bytesPerRow:0 bitsPerPixel:0];
+    memset(bitmap.bitmapData, 0, bitmap.bytesPerRow * bitmap.pixelsHigh);
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
+    [image addRepresentation:bitmap];
+    _transparentCursor = [[NSCursor alloc] initWithImage:image hotSpot:NSZeroPoint];
+
+    NSTrackingAreaOptions options = NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect |
+        NSTrackingCursorUpdate | NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved |
+        NSTrackingEnabledDuringMouseDrag;
+    _trackingArea = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:options owner:self userInfo:nil];
+    [view addTrackingArea:_trackingArea];
+    return self;
+}
+
+- (void)refresh {
+    NSView *view = self.view;
+    NSWindow *window = view.window;
+    if (NSApp.isActive && window.isKeyWindow && window.isVisible) {
+        NSPoint point = [view convertPoint:window.mouseLocationOutsideOfEventStream fromView:nil];
+        if (NSMouseInRect(point, view.visibleRect, view.isFlipped)) {
+            [_transparentCursor set];
+            return;
+        }
+    }
+    [self restore];
+}
+
+- (void)restore {
+    if ([NSCursor currentCursor] == _transparentCursor) [[NSCursor arrowCursor] set];
+}
+
+- (void)detach {
+    [self restore];
+    [self.view removeTrackingArea:_trackingArea];
+}
+
+- (void)cursorUpdate:(NSEvent *)event { [self refresh]; }
+- (void)mouseEntered:(NSEvent *)event { [self refresh]; }
+- (void)mouseExited:(NSEvent *)event { [self restore]; }
+- (void)mouseMoved:(NSEvent *)event {
+    // WindowServer can show a different cursor from NSCursor.currentCursor
+    // after a Space or focus change. Reassert the view's cursor on movement.
+    [self refresh];
+}
+
+@end
+
+static StsGameCursor *stsGameCursor;
+
+static void stsAttachCursor(NSWindow *window) {
+    if (!stsIsGameWindow(window) || window.contentView == nil) return;
+    if (stsGameCursor.view != window.contentView) {
+        [stsGameCursor detach];
+        stsGameCursor = [[StsGameCursor alloc] initWithView:window.contentView];
+    }
+    [stsGameCursor refresh];
+}
+
 #pragma mark - Background audio pause
 
 static void *stsFindOpenAL(void) {
@@ -197,6 +279,7 @@ static void stsInstallObservers(void) {
                     usingBlock:^(NSNotification *note) {
                         NSWindow *window = [note object];
                         if (!stsIsGameWindow(window)) return;
+                        stsAttachCursor(window);
                         [stsDefaults() setBool:YES forKey:@"sts.wasFullscreen"];
                         stsDiagnostics(window, "entered-fullscreen");
                     }];
@@ -204,22 +287,44 @@ static void stsInstallObservers(void) {
                     usingBlock:^(NSNotification *note) {
                         NSWindow *window = [note object];
                         if (!stsIsGameWindow(window)) return;
+                        stsAttachCursor(window);
                         [stsDefaults() setBool:NO forKey:@"sts.wasFullscreen"];
                         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
                                        dispatch_get_main_queue(), ^{ stsSaveFrame(window); });
                         stsDiagnostics(window, "exited-fullscreen");
                     }];
+    void (^geometryChanged)(NSNotification *) = ^(NSNotification *note) {
+        NSWindow *window = note.object;
+        stsSaveFrame(window);
+        if (window == stsGameCursor.view.window) [stsGameCursor refresh];
+    };
     [center addObserverForName:NSWindowDidMoveNotification object:nil queue:[NSOperationQueue mainQueue]
-                    usingBlock:^(NSNotification *note) { stsSaveFrame([note object]); }];
+                    usingBlock:geometryChanged];
     [center addObserverForName:NSWindowDidResizeNotification object:nil queue:[NSOperationQueue mainQueue]
-                    usingBlock:^(NSNotification *note) { stsSaveFrame([note object]); }];
+                    usingBlock:geometryChanged];
+    [center addObserverForName:NSWindowDidBecomeKeyNotification object:nil queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(NSNotification *note) { stsAttachCursor([note object]); }];
+    [center addObserverForName:NSWindowDidResignKeyNotification object:nil queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(NSNotification *note) {
+                        if ([note object] == stsGameCursor.view.window) [stsGameCursor restore];
+                    }];
+    [center addObserverForName:NSWindowWillCloseNotification object:nil queue:[NSOperationQueue mainQueue]
+                    usingBlock:^(NSNotification *note) {
+                        if ([note object] != stsGameCursor.view.window) return;
+                        [stsGameCursor detach];
+                        stsGameCursor = nil;
+                    }];
     [center addObserverForName:NSApplicationDidResignActiveNotification object:nil queue:[NSOperationQueue mainQueue]
                     usingBlock:^(NSNotification *note) {
+                        [stsGameCursor restore];
                         stsSetAudioPaused(YES);
                         [stsDefaults() synchronize];
                     }];
     [center addObserverForName:NSApplicationDidBecomeActiveNotification object:nil queue:[NSOperationQueue mainQueue]
-                    usingBlock:^(NSNotification *note) { stsSetAudioPaused(NO); }];
+                    usingBlock:^(NSNotification *note) {
+                        [stsGameCursor refresh];
+                        stsSetAudioPaused(NO);
+                    }];
     [center addObserverForName:NSApplicationWillTerminateNotification object:nil queue:[NSOperationQueue mainQueue]
                     usingBlock:^(NSNotification *note) {
                         stsSaveFrame(stsFindWindow());
@@ -259,6 +364,7 @@ JNIEXPORT void JNICALL Java_com_megacrit_cardcrawl_desktop_StsWindow_nativeApply
         if (stsFrameIsUsable(frame)) {
             [window setFrame:frame display:YES];
         }
+        stsAttachCursor(window);
         stsSetAudioPaused(![NSApp isActive]);
         stsDiagnostics(window, "startup");
         BOOL wantFullscreen = [defaults boolForKey:@"sts.wasFullscreen"];

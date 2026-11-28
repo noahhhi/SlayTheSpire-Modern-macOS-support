@@ -46,12 +46,16 @@ public final class StsViewport extends FitViewport {
     }
 
     public Matrix4 renderProjection(Matrix4 projection) {
-        if (shakeX == 0 && shakeY == 0) return projection;
+        if (!isShaking()) return projection;
         shakeProjection.set(projection);
         // Match the old effect's center displacement without scaling the
         // scene or changing the viewport and camera used for input.
         shakeProjection.val[Matrix4.M03] += (float) shakeX / Gdx.graphics.getWidth();
         shakeProjection.val[Matrix4.M13] += (float) shakeY / Gdx.graphics.getHeight();
         return shakeProjection;
+    }
+
+    public boolean isShaking() {
+        return shakeX != 0 || shakeY != 0;
     }
 }

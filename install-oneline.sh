@@ -11,7 +11,7 @@ usage() {
 Usage: bash install-oneline.sh [--dry-run]
        curl -fsSL <published-script-url> | bash -s -- [--dry-run]
 
-Downloads and verifies the v1.2.13 Universal patch for macOS 11+.
+Downloads and verifies the v1.2.14 Universal patch for macOS 11+.
 Set STS_APP_PATH on the bash process to select a custom SlayTheSpire.app.
 --dry-run is passed to install.sh; it validates and stages a candidate without
 replacing game files. The existing installer creates temporary files beside
@@ -32,8 +32,8 @@ cleanup() {
 }
 
 main() {
-  local version=v1.2.13
-  local archive_sha256='84135046e7f289d588df2b0ace03d90349b9e6506c3ac1cf5e149dc1d436e676'
+  local version=v1.2.14
+  local archive_sha256='3038f12e1edfa947de821385e24ed19e026a8de80c6633e2d875792f260ea758'
   local asset base_url archive checksum unpack_dir expected actual tool arg rc
   local dry_run=0
 

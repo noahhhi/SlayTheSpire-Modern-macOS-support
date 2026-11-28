@@ -184,6 +184,7 @@ grep 'sts-modern' /var/log/install.log > ~/Desktop/SlayTheSpire-pkg-install.log
 ./scripts/prepare-openal.sh
 ./scripts/prepare-patch-overlay.sh
 ./scripts/prepare-cardcrawlgame-overlay.sh "/path/to/original/desktop-1.0.jar"
+./scripts/prepare-advance-key.sh "/path/to/original/desktop-1.0.jar"
 ./build.sh
 ```
 

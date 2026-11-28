@@ -60,7 +60,7 @@ public final class PrepareGameViewport {
                 "viewport = new " + viewport + "((float)" + settings + "WIDTH," +
                 " (float)" + settings + "HEIGHT, this.camera);");
 
-        int[] hooks = new int[2];
+        int[] hooks = new int[3];
         cc.getDeclaredMethod("update").instrument(new ExprEditor() {
             @Override
             public void edit(MethodCall call) throws CannotCompileException {
@@ -84,11 +84,18 @@ public final class PrepareGameViewport {
                             " $1 = ((" + viewport + ") viewport).renderProjection($1);" +
                             " $proceed($$); }");
                     hooks[1]++;
+                } else if (owner.equals("com.megacrit.cardcrawl.core.GameCursor")
+                        && call.getMethodName().equals("render")) {
+                    call.replace("{ if (viewport instanceof " + viewport + " &&" +
+                            " ((" + viewport + ") viewport).isShaking())" +
+                            " $1.setProjectionMatrix(this.camera.combined);" +
+                            " $proceed($$); }");
+                    hooks[2]++;
                 }
             }
         });
-        if (hooks[0] != 1 || hooks[1] != 2) {
-            throw new IllegalStateException("unexpected number of screen-shake or render hooks");
+        if (hooks[0] != 1 || hooks[1] != 2 || hooks[2] != 1) {
+            throw new IllegalStateException("unexpected number of screen-shake, render, or cursor hooks");
         }
         cc.writeFile(args[2]);
     }

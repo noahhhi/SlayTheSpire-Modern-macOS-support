@@ -214,6 +214,7 @@ Release maintainers prepare the pinned JREs and build both artifacts with:
 ./scripts/prepare-openal.sh
 ./scripts/prepare-patch-overlay.sh
 ./scripts/prepare-cardcrawlgame-overlay.sh "/path/to/original/desktop-1.0.jar"
+./scripts/prepare-advance-key.sh "/path/to/original/desktop-1.0.jar"
 ./scripts/prepare-mts-shim.sh "/path/to/original/mts-launcher.jar"
 ./build.sh
 STS_ORIGINAL_MTS="/path/to/original/mts-launcher.jar" ./scripts/verify-with-original.sh \
