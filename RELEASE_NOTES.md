@@ -1,3 +1,22 @@
+# v1.2.12 — Retina animations and audio recovery
+
+## English
+
+- Screen shake now sends logical dimensions to libGDX. The viewport scales once
+  for Retina, keeping the full scene visible while attacks animate.
+- OpenAL Soft now resumes playback when the game returns to the foreground. On
+  Intel OpenAL without device pause support, the patch mutes in the background
+  and restores the previous listener volume on return.
+- The installer can upgrade directly from v1.2.11.
+
+## 中文
+
+- 攻击等动画触发屏幕震动时，视口按逻辑尺寸更新。Retina 缩放只应用一次，画面
+  保持完整，保留正常的震动效果。
+- 切回游戏时恢复 OpenAL Soft 播放。Intel 原版 OpenAL 缺少设备暂停功能时，
+  退到后台将游戏静音，回到前台恢复原音量。
+- 支持从 v1.2.11 直接升级。
+
 # v1.2.11 — Native fullscreen restored, window state remembered
 
 ## English

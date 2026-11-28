@@ -18,8 +18,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "install-oneline.sh"
-ASSET = "SlayTheSpire-Modern-macOS-v1.2.10-universal.zip"
-BASE = "https://github.com/noahhhi/SlayTheSpire-Modern-macOS-support/releases/download/v1.2.10/"
+TAG = "v" + (ROOT / "VERSION").read_text().strip()
+ASSET = f"SlayTheSpire-Modern-macOS-{TAG}-universal.zip"
+BASE = f"https://github.com/noahhhi/SlayTheSpire-Modern-macOS-support/releases/download/{TAG}/"
 REAL_UNZIP = shutil.which("unzip")
 REAL_SHASUM = shutil.which("shasum")
 assert REAL_UNZIP and REAL_SHASUM

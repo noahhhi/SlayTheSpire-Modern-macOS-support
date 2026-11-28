@@ -183,6 +183,7 @@ grep 'sts-modern' /var/log/install.log > ~/Desktop/SlayTheSpire-pkg-install.log
 ./scripts/prepare-zulu-jres.sh
 ./scripts/prepare-openal.sh
 ./scripts/prepare-patch-overlay.sh
+./scripts/prepare-hidpi-viewport.sh "/path/to/original/desktop-1.0.jar"
 ./build.sh
 ```
 

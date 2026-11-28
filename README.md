@@ -213,6 +213,7 @@ Release maintainers prepare the pinned JREs and build both artifacts with:
 ./scripts/prepare-zulu-jres.sh
 ./scripts/prepare-openal.sh
 ./scripts/prepare-patch-overlay.sh
+./scripts/prepare-hidpi-viewport.sh "/path/to/original/desktop-1.0.jar"
 ./scripts/prepare-mts-shim.sh "/path/to/original/mts-launcher.jar"
 ./build.sh
 STS_ORIGINAL_MTS="/path/to/original/mts-launcher.jar" ./scripts/verify-with-original.sh \

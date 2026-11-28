@@ -10,13 +10,19 @@
 #import <dlfcn.h>
 #import <mach-o/dyld.h>
 #import <string.h>
+#import <strings.h>
 
 typedef struct ALCcontext_struct ALCcontext;
 typedef struct ALCdevice_struct ALCdevice;
 typedef char ALCboolean;
 typedef ALCcontext *(*PFN_alcGetCurrentContext)(void);
 typedef ALCdevice *(*PFN_alcGetContextsDevice)(ALCcontext *);
-typedef ALCboolean (*PFN_alcDevicePauseSOFT)(ALCdevice *, ALCboolean);
+typedef ALCboolean (*PFN_alcIsExtensionPresent)(ALCdevice *, const char *);
+typedef void (*PFN_alcDeviceControlSOFT)(ALCdevice *);
+typedef void (*PFN_alGetListenerf)(int, float *);
+typedef void (*PFN_alListenerf)(int, float);
+
+static const int stsListenerGain = 0x100A; // AL_GAIN
 
 static const NSInteger stsPrefsVersion = 2;
 
@@ -104,45 +110,79 @@ static void stsDiagnostics(NSWindow *window, const char *stage) {
 
 #pragma mark - Background audio pause
 
-static void *stsOpenALHandle(void) {
-    static void *handle;
-    static BOOL searched;
-    if (searched) return handle;
-    searched = YES;
+static void *stsFindOpenAL(void) {
     uint32_t count = _dyld_image_count();
     for (uint32_t i = 0; i < count; i++) {
-        const char *name = _dyld_get_image_name(i);
-        if (name == NULL) continue;
-        if (strstr(name, "openal") == NULL && strstr(name, "OpenAL") == NULL) continue;
-        handle = dlopen(name, RTLD_LAZY | RTLD_NOLOAD);
-        if (handle != NULL) break;
+        const char *path = _dyld_get_image_name(i);
+        if (path == NULL) continue;
+        const char *slash = strrchr(path, '/');
+        const char *name = slash ? slash + 1 : path;
+        if (strcasecmp(name, "openal.dylib") && strcasecmp(name, "OpenAL")) continue;
+        void *handle = dlopen(path, RTLD_LAZY | RTLD_NOLOAD | RTLD_FIRST);
+        if (handle == NULL) continue;
+        PFN_alcGetCurrentContext getContext = dlsym(handle, "alcGetCurrentContext");
+        if (getContext != NULL && getContext() != NULL) return handle;
+        dlclose(handle);
     }
-    return handle;
+    return NULL;
 }
 
 static void stsSetAudioPaused(BOOL pause) {
-    static BOOL current = NO;
-    static BOOL resolved = NO;
+    static void *handle;
     static PFN_alcGetCurrentContext getContext;
     static PFN_alcGetContextsDevice getDevice;
-    static PFN_alcDevicePauseSOFT pauseDevice;
-    if (pause == current) return;
-    if (!resolved) {
-        resolved = YES;
-        void *handle = stsOpenALHandle();
-        if (handle != NULL) {
-            getContext = (PFN_alcGetCurrentContext)dlsym(handle, "alcGetCurrentContext");
-            getDevice = (PFN_alcGetContextsDevice)dlsym(handle, "alcGetContextsDevice");
-            pauseDevice = (PFN_alcDevicePauseSOFT)dlsym(handle, "alcDevicePauseSOFT");
-        }
+    static PFN_alcIsExtensionPresent hasExtension;
+    static PFN_alcDeviceControlSOFT pauseDevice, resumeDevice;
+    static PFN_alGetListenerf getGain;
+    static PFN_alListenerf setGain;
+    static ALCcontext *pausedContext;
+    static ALCdevice *pausedDevice;
+    static float previousGain;
+
+    if (!pause && pausedContext == NULL) return;
+    if (handle == NULL) {
+        handle = stsFindOpenAL();
+        if (handle == NULL) return;
+        getContext = dlsym(handle, "alcGetCurrentContext");
+        getDevice = dlsym(handle, "alcGetContextsDevice");
+        hasExtension = dlsym(handle, "alcIsExtensionPresent");
+        pauseDevice = dlsym(handle, "alcDevicePauseSOFT");
+        resumeDevice = dlsym(handle, "alcDeviceResumeSOFT");
+        getGain = dlsym(handle, "alGetListenerf");
+        setGain = dlsym(handle, "alListenerf");
     }
-    if (getContext == NULL || getDevice == NULL || pauseDevice == NULL) return;
+
     ALCcontext *context = getContext();
     if (context == NULL) return;
-    ALCdevice *device = getDevice(context);
-    if (device == NULL) return;
-    pauseDevice(device, pause ? 1 : 0);
-    current = pause;
+    if (pausedContext != NULL && pausedContext != context) {
+        pausedContext = NULL;
+        pausedDevice = NULL;
+    }
+    if (pause == (pausedContext != NULL)) return;
+
+    if (pause) {
+        ALCdevice *device = getDevice ? getDevice(context) : NULL;
+        if (device && pauseDevice && resumeDevice && hasExtension &&
+            hasExtension(device, "ALC_SOFT_pause_device")) {
+            pauseDevice(device);
+            pausedDevice = device;
+        } else if (getGain && setGain) {
+            // Apple's original Intel OpenAL has no device-pause extension.
+            getGain(stsListenerGain, &previousGain);
+            setGain(stsListenerGain, 0.0f);
+        } else {
+            return;
+        }
+        pausedContext = context;
+    } else {
+        if (pausedDevice) {
+            resumeDevice(pausedDevice);
+            pausedDevice = NULL;
+        } else {
+            setGain(stsListenerGain, previousGain);
+        }
+        pausedContext = NULL;
+    }
     fprintf(stderr, "[STSWIN] audio %s\n", pause ? "paused" : "resumed");
 }
 
@@ -219,6 +259,7 @@ JNIEXPORT void JNICALL Java_com_megacrit_cardcrawl_desktop_StsWindow_nativeApply
         if (stsFrameIsUsable(frame)) {
             [window setFrame:frame display:YES];
         }
+        stsSetAudioPaused(![NSApp isActive]);
         stsDiagnostics(window, "startup");
         BOOL wantFullscreen = [defaults boolForKey:@"sts.wasFullscreen"];
         if (wantFullscreen) {
